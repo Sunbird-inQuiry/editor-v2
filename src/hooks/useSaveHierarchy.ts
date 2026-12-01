@@ -9,6 +9,7 @@ import { notifyError, apiErrorMessage } from '../utils/notify';
 import { label } from '../utils/labels';
 import { queryClient } from '../queryClient';
 import { allKnownFrameworkCategoryCodes } from './useFramework';
+import { cachedSkillField, currentSetSkills, loadSkillFramework, MOVED_FROM_SKILL_FRAMEWORK, SKILL_FRAMEWORK_FIELD } from './useSkillFramework';
 import { v4 as genUuid } from 'uuid';
 
 // ---------------------------------------------------------------------------
@@ -52,6 +53,8 @@ export function buildSavePayload(
     'index', 'depth', 'status', 'versionKey', 'createdOn', 'lastUpdatedOn', 'lastStatusChangedOn','graphId',
     // Standalone-question bookkeeping (useSaveQuestion) — never a hierarchy field.
     'previousSelectedNodeId',
+    // Editor-only note of the skill framework a question was re-tagged away from.
+    MOVED_FROM_SKILL_FRAMEWORK,
   ]);
   const ARRAY_FIELDS  = new Set(['audience', 'medium', 'gradeLevel', 'subject', 'keywords', 'language', 'topic']);
   const NUMBER_FIELDS = new Set(['copyrightYear', 'maxScore', 'expectedDuration', 'maxAttempts']);
@@ -189,10 +192,17 @@ export function buildSavePayload(
       ?? (nodes[0]?.metadata?.framework as string | undefined);
     const frameworkDataReady = !!effectiveFramework
       && queryClient.getQueryState(['framework', effectiveFramework])?.status === 'success';
-    if (effectiveFramework && frameworkDataReady) {
+    // The skill framework's field (e.g. `skill`) holds the set's skill codes; it may share a code
+    // with a curriculum category, so the stale-category sweep below must leave it alone.
+    const setSkillFramework = (rootEntry.metadata[SKILL_FRAMEWORK_FIELD] ?? nodes[0]?.metadata?.[SKILL_FRAMEWORK_FIELD]) as string | undefined;
+    const setSkillField = cachedSkillField(setSkillFramework);
+    // A set whose skill field isn't known can't tell its skills from a stale category: skip the sweep
+    // rather than risk clearing them. The save loads the framework first, so this is only a failed read.
+    const skillFieldKnown = !setSkillFramework || !!setSkillField;
+    if (effectiveFramework && frameworkDataReady && skillFieldKnown) {
       const currentCodes = categoryCodesForFramework(effectiveFramework);
       for (const code of allKnownFrameworkCategoryCodes()) {
-        if (!currentCodes.has(code)) {
+        if (!currentCodes.has(code) && code !== setSkillField) {
           rootEntry.metadata[code] = [];
         }
       }
@@ -276,6 +286,9 @@ export function useSaveHierarchy() {
       };
       swapTempSectionIds(useTreeStore.getState().treeData);
 
+      // The payload spares the set's skill field from the stale-category sweep, so make sure its
+      // skill framework is loaded (the cache may have dropped it while the form wasn't showing it).
+      await loadSkillFramework(currentSetSkills().frameworkId);
       const { treeData, treeCache, replaceNodeId } = useTreeStore.getState();
       const { nodesModified, hierarchy } = buildSavePayload(treeData, treeCache, channel, rootPrimaryCategory);
       const { identifiers } = await updateHierarchy(contentId, nodesModified, hierarchy, lastUpdatedBy);

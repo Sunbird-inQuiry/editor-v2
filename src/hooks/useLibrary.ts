@@ -2,10 +2,64 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useLibraryStore } from '../store/library.store';
 import { useEditorStore } from '../store/editor.store';
 import { useCopyRegistryStore } from '../store/copyRegistry.store';
-import { compositeSearch } from '../api/content';
+import { compositeSearch, DEFAULT_SEARCH_FIELDS } from '../api/content';
+import { SKILL_FRAMEWORK_FIELD, asCodes, currentSetSkills, useSetSkills, useSkillFrameworkOptions } from './useSkillFramework';
 import type { LibraryFilters } from '../store/library.store';
+import { contentField, type IContent } from '../types/content';
 
 const PAGE_SIZE = 20;
+/** How long the skills picker must be still before the library re-searches. */
+const SKILLS_RELOAD_DELAY_MS = 400;
+
+/**
+ * Filters for the questions that teach the set's skills: the set's skill framework, and at least
+ * one of its skills under the framework's own field (a list means "any of").
+ */
+export function buildSetLibraryFilters(
+  frameworkId: string, skillField: string, skills: string[],
+): Record<string, unknown> {
+  return { [SKILL_FRAMEWORK_FIELD]: [frameworkId], [skillField]: skills };
+}
+
+/**
+ * The "Other questions" list: everything the plain browse found except what carries one of the
+ * set's skills, which is exactly what the matching list shows.
+ */
+export function selectOtherQuestions(
+  others: IContent[], frameworkId: string, skillField: string, skills: string[],
+): IContent[] {
+  const wanted = new Set(skills);
+  return others.filter((item) => {
+    if (contentField(item, SKILL_FRAMEWORK_FIELD) !== frameworkId) return true;
+    return !asCodes(contentField(item, skillField)).some((code) => wanted.has(code));
+  });
+}
+
+/**
+ * How many "Other questions" there are: the plain browse's count less the matching ones, which the
+ * plain browse also finds (it is the same search without the skill filter).
+ *
+ * Not done server-side: composite search can exclude the skill codes (`{ [skillField]: { '!=': codes } }`),
+ * but not "this framework AND these codes" together, and the skill field (`skill`) is shared with
+ * curriculum frameworks, so another framework's question carrying the same code would vanish too.
+ */
+export function otherQuestionsTotal(otherCount: number, matchedCount: number): number {
+  return Math.max(0, otherCount - matchedCount);
+}
+
+/**
+ * Fields each library search asks for: the defaults plus the skill framework and its skill field
+ * once the set's framework is known, so rows can show their skills and "Other questions" can drop
+ * the matching ones.
+ */
+export function librarySearchFields(skillField: string | undefined): string[] | undefined {
+  return skillField ? [...DEFAULT_SEARCH_FIELDS, SKILL_FRAMEWORK_FIELD, skillField] : undefined;
+}
+
+/** The hint above the library: ask for the set's skills when it has none yet and the channel offers frameworks. */
+export function setLibraryHint(opts: { ready: boolean; hasFrameworks: boolean }): 'pickSkills' | null {
+  return !opts.ready && opts.hasFrameworks ? 'pickSkills' : null;
+}
 
 // Module-level, not per-hook-instance — every caller (the LibraryDock panel
 // AND imperative refreshes from elsewhere, e.g. after a question is
@@ -13,6 +67,20 @@ const PAGE_SIZE = 20;
 // let a stale response from one caller land after a newer request from the
 // other, since neither would recognize the other's requestId as current.
 let requestSeq = 0;
+// "Other questions" pages on its own; a fresh browse bumps this too so a page still in flight is dropped.
+let otherSeq = 0;
+
+function browseFilters(filter: string, advancedFilters: LibraryFilters): Record<string, unknown> {
+  const filters: Record<string, unknown> = { status: ['Live'] };
+  if (filter && filter !== 'all') filters['primaryCategory'] = [filter];
+  if (advancedFilters?.board?.length) filters['board'] = advancedFilters.board;
+  if (advancedFilters?.medium?.length) filters['medium'] = advancedFilters.medium;
+  if (advancedFilters?.gradeLevel?.length) filters['gradeLevel'] = advancedFilters.gradeLevel;
+  if (advancedFilters?.subject?.length) filters['subject'] = advancedFilters.subject;
+  return filters;
+}
+
+const sortOf = (sortAZ: boolean): Record<string, string> => (sortAZ ? { name: 'asc' } : { lastUpdatedOn: 'desc' });
 
 async function loadLibrary(
   channel: string,
@@ -24,24 +92,44 @@ async function loadLibrary(
 ): Promise<void> {
   const requestId = ++requestSeq;
   const state = useLibraryStore.getState();
+  if (reset) { otherSeq++; state.setOtherLoading(false); }
   state.setLoading(true);
   try {
-    const filters: Record<string, unknown> = { status: ['Live'] };
-    if (filter && filter !== 'all') filters['primaryCategory'] = [filter];
-    if (advancedFilters?.board?.length) filters['board'] = advancedFilters.board;
-    if (advancedFilters?.medium?.length) filters['medium'] = advancedFilters.medium;
-    if (advancedFilters?.gradeLevel?.length) filters['gradeLevel'] = advancedFilters.gradeLevel;
-    if (advancedFilters?.subject?.length) filters['subject'] = advancedFilters.subject;
+    const filters = browseFilters(filter, advancedFilters);
+
+    // With skills on the set, the main list is the questions tagged with them; the rest of the
+    // same browse sits below it under "Other questions".
+    const set = currentSetSkills();
+    const { frameworkId, skillField } = set;
+    const matching = set.ready && frameworkId && skillField
+      ? { frameworkId, skillField, filters: buildSetLibraryFilters(frameworkId, skillField, set.skills) }
+      : undefined;
 
     const currentOffset = reset ? 0 : state.offset;
-    const { content, count } = await compositeSearch({
-      filters,
-      query,
-      limit: query ? 50 : PAGE_SIZE,
-      offset: currentOffset,
-      channel: channel || undefined,
-      sortBy: sortAZ ? { name: 'asc' } : { lastUpdatedOn: 'desc' },
-    });
+    const sortBy = sortOf(sortAZ);
+    const [{ content, count }, others] = await Promise.all([
+      compositeSearch({
+        filters: { ...filters, ...(matching?.filters ?? {}) },
+        query,
+        limit: query ? 50 : PAGE_SIZE,
+        offset: currentOffset,
+        channel: channel || undefined,
+        sortBy,
+        fields: librarySearchFields(skillField),
+      }),
+      // Only on a fresh browse; each list has its own "Load more".
+      matching && reset
+        ? compositeSearch({
+          filters,
+          query,
+          limit: PAGE_SIZE,
+          offset: 0,
+          channel: channel || undefined,
+          sortBy,
+          fields: librarySearchFields(skillField),
+        })
+        : Promise.resolve(undefined),
+    ]);
 
     if (requestId !== requestSeq) return; // stale response — a newer load superseded it
     // Copies (see copyRegistry.store.ts) are visibility:"Default" so their
@@ -51,10 +139,54 @@ async function loadLibrary(
     const filtered = content.filter((item) => !isCopy(item.identifier));
     if (reset) state.setContent(filtered, count, content.length);
     else state.appendContent(filtered, count, content.length);
+
+    if (!matching) state.clearOtherContent();
+    else if (others) {
+      state.setOtherContent({
+        content: selectOtherQuestions(
+          others.content.filter((item) => !isCopy(item.identifier)),
+          matching.frameworkId, matching.skillField, set.skills,
+        ),
+        total: otherQuestionsTotal(others.count, count),
+        rawCount: others.content.length,
+        rawTotal: others.count,
+      });
+    }
   } catch (e) {
     console.error('[useLibrary] load error:', e);
   } finally {
     if (requestId === requestSeq) useLibraryStore.getState().setLoading(false);
+  }
+}
+
+/** The next page of "Other questions": the plain browse from where it stopped, minus anything matching. */
+async function loadMoreOtherQuestions(channel: string): Promise<void> {
+  const state = useLibraryStore.getState();
+  const { ready, frameworkId, skillField, skills } = currentSetSkills();
+  if (state.otherLoading || !ready || !frameworkId || !skillField) return;
+  const seq = ++otherSeq;
+  state.setOtherLoading(true);
+  try {
+    const { searchQuery, activeFilter, advancedFilters, sortAZ, otherOffset } = state;
+    const { content } = await compositeSearch({
+      filters: browseFilters(activeFilter, advancedFilters),
+      query: searchQuery,
+      limit: PAGE_SIZE,
+      offset: otherOffset,
+      channel: channel || undefined,
+      sortBy: sortOf(sortAZ),
+      fields: librarySearchFields(skillField),
+    });
+    if (seq !== otherSeq) return; // a fresh browse replaced the list meanwhile
+    const { isCopy } = useCopyRegistryStore.getState();
+    useLibraryStore.getState().appendOtherContent(
+      selectOtherQuestions(content.filter((item) => !isCopy(item.identifier)), frameworkId, skillField, skills),
+      content.length,
+    );
+  } catch (e) {
+    console.error('[useLibrary] other questions load error:', e);
+  } finally {
+    if (seq === otherSeq) useLibraryStore.getState().setOtherLoading(false);
   }
 }
 
@@ -94,6 +226,28 @@ export function useLibrary() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel]);
+
+  // Re-run the current browse when the set's skills change, so the two sections follow them.
+  // Not on mount (the effect above already loads), and debounced: each click in the skills picker
+  // would otherwise start two searches.
+  const setSkills = useSetSkills();
+  const hasFrameworks = useSkillFrameworkOptions().length > 0;
+  // Keyed on the framework and its field too, not only once skills are chosen: rows show their skills
+  // as soon as the set's framework is known, which needs the skill field in the search.
+  const skillsKey = setSkills.frameworkId && setSkills.skillField
+    ? `${setSkills.frameworkId}|${setSkills.skillField}|${setSkills.skills.join(',')}`
+    : '';
+  const firstSkillsKey = useRef(true);
+  const skillsTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(skillsTimerRef.current), []);
+  useEffect(() => {
+    if (firstSkillsKey.current) { firstSkillsKey.current = false; return; }
+    clearTimeout(skillsTimerRef.current);
+    skillsTimerRef.current = setTimeout(() => {
+      const { searchQuery, activeFilter, advancedFilters, sortAZ } = useLibraryStore.getState();
+      load(searchQuery, activeFilter, advancedFilters, true, sortAZ);
+    }, SKILLS_RELOAD_DELAY_MS);
+  }, [skillsKey, load]);
 
   const search = useCallback(
     (query: string) => {
@@ -140,6 +294,15 @@ export function useLibrary() {
 
   return {
     content: store.filteredContent,
+    /** The main list holds the questions tagged with the set's skills. */
+    skillMatched: setSkills.ready,
+    otherContent: store.otherContent,
+    /** All "Other questions", not just the loaded ones. */
+    otherTotal: store.otherTotal,
+    hasMoreOther: store.otherOffset < store.otherRawTotal,
+    otherLoading: store.otherLoading,
+    loadMoreOther: () => { void loadMoreOtherQuestions(channel); },
+    hint: setLibraryHint({ ready: setSkills.ready, hasFrameworks }),
     isLoading: store.isLoading,
     totalCount: store.totalCount,
     activeFilter: store.activeFilter,

@@ -458,6 +458,7 @@
     "addToQuestionSet": "Adicionar ao conjunto de perguntas",
     "copyQuestion": "Copiar para esta seção",
     "loadMoreQuestions": "Carregar mais perguntas",
+    "loadMoreOtherQuestions": "Carregar mais outras perguntas",
     "loading": "Carregando…",
     "loadMore": "Carregar mais",
     "filterAll": "Todos",
@@ -487,7 +488,19 @@
     "dynamicAssessExampleHide": "Ocultar",
     "dynamicAssessExampleIntro": "Exemplo: você escolhe 2 habilidades e pede {N} fáceis, {N} médias e {N} difíceis.",
     "dynamicAssessExampleTotal": "Cada aluno recebe {TOTAL} questões.",
-    "dynamicAssessExampleEach": "No mínimo {MIN} questões virão de cada habilidade."
+    "dynamicAssessExampleEach": "No mínimo {MIN} questões virão de cada habilidade.",
+    "skillFramework": "Estrutura de habilidades",
+    "selectSkillFramework": "Selecionar uma estrutura de habilidades",
+    "noSkillFramework": "O conjunto de questões não tem estrutura de habilidades",
+    "skills": "Habilidades",
+    "selectSkills": "Selecionar habilidades",
+    "pickSetSkillsHint": "Escolha as habilidades deste conjunto para ver primeiro as perguntas marcadas com elas.",
+    "matchingSkillsHeading": "Perguntas para as habilidades deste conjunto",
+    "noSkillMatchTitle": "Ainda não há perguntas marcadas com as habilidades deste conjunto",
+    "noSkillMatchHint": "Marque perguntas com essas habilidades ou adicione uma das perguntas abaixo.",
+    "otherQuestionsHeading": "Outras perguntas ({count})",
+    "otherQuestionsHint": "Estas não estão marcadas com nenhuma das habilidades deste conjunto. Você ainda pode adicioná-las.",
+    "skillOfThisSet": "Uma das habilidades deste conjunto"
   },
   "categoryLabels": {
     "Multiselect Multiple Choice Question": "Pergunta de Múltipla Escolha",

@@ -226,6 +226,17 @@ aside.ce-lib { max-width: none; margin: 0; }
 .ce-lib-item .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ce-lib-item .type-pill { font-size: 10px; font-weight: 500; color: var(--sb-text-muted); }
 .ce-lib-item .sub { font-size: 11.5px; color: var(--sb-text-muted); }
+/* A library question's skills (its skill framework's codes, by name); the set's own skills first. */
+.ce-lib-skills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.ce-lib-skill {
+  font-size: 10.5px; line-height: 1.4; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--sb-border-soft); color: var(--sb-text-muted); background: #fff;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ce-lib-skill.is-match { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); font-weight: 500; }
+.ce-lib-skill.is-more { border-style: dashed; }
+.ce-lib-skills-preview { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--sb-border-soft); }
+.ce-lib-skills-preview .ce-lib-skill { font-size: 12px; padding: 2px 9px; }
 .ce-lib-item .add-btn,
 .ce-lib-item .copy-btn {
   flex: none; width: 28px; height: 28px; border-radius: var(--sbx-radius-lg); border: 1px solid var(--sb-border);
@@ -248,6 +259,23 @@ aside.ce-lib { max-width: none; margin: 0; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   padding: 40px 20px; color: var(--sb-text-muted); font-size: 13.5px; text-align: center;
 }
+
+.ce-lib-hint {
+  margin: 4px 0 10px; padding: 8px 10px; border-radius: var(--sbx-radius-lg);
+  background: var(--accent-soft); color: var(--accent-deep); font-size: 12px; line-height: 1.4;
+}
+.ce-lib-section-title {
+  margin: 4px 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--sb-text-muted);
+}
+.ce-lib-empty-title { margin: 0; font-weight: 600; color: var(--sb-text-2); }
+.ce-lib-other { margin-top: 10px; border-top: 1px solid var(--sb-border-soft); padding-top: 8px; }
+.ce-lib-other-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 2px; border: 0; background: none;
+  font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-text-2); cursor: pointer; text-align: left;
+}
+.ce-lib-other-toggle:hover { color: var(--accent-deep); }
+.ce-lib-other-hint { margin: 2px 2px 8px; font-size: 11.5px; color: var(--sb-text-muted); line-height: 1.4; }
 
 .ce-lib-toast {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
