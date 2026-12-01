@@ -12,7 +12,7 @@ import { useLabels } from '../../hooks/useLabels';
 import SparkMetaForm, { SingleSelectDropdown } from '../SparkMetaForm/SparkMetaForm';
 import formStyles from '../SparkMetaForm/SparkMetaForm.module.scss';
 import SkillFrameworkFields from '../SkillFrameworkFields/SkillFrameworkFields';
-import { SKILL_FRAMEWORK_FIELD, useSetSkillFramework } from '../../hooks/useSkillFramework';
+import { MOVED_FROM_SKILL_FRAMEWORK, SKILL_FRAMEWORK_FIELD, useSetSkillFramework } from '../../hooks/useSkillFramework';
 import { useFramework } from '../../hooks/useFramework';
 import { searchFrameworks } from '../../api/framework';
 import { useQuery } from '@tanstack/react-query';
@@ -341,7 +341,12 @@ export default function QuestionEditor({ editorMode, onBack }: QuestionEditorPro
   // A question always follows its question set's skill framework; only its skills are picked here.
   const setSkillFramework = useSetSkillFramework();
   const handleQuestionSkillsChange = (skillField: string, codes: string[]) => {
-    if (detailValues[SKILL_FRAMEWORK_FIELD] !== setSkillFramework) handleDetailChange(SKILL_FRAMEWORK_FIELD, setSkillFramework);
+    const ownFramework = detailValues[SKILL_FRAMEWORK_FIELD];
+    if (ownFramework !== setSkillFramework) {
+      // Re-tagging a question left on an older framework: note it, so the save clears that framework's skills too.
+      if (typeof ownFramework === 'string' && ownFramework) handleDetailChange(MOVED_FROM_SKILL_FRAMEWORK, ownFramework);
+      handleDetailChange(SKILL_FRAMEWORK_FIELD, setSkillFramework);
+    }
     handleDetailChange(skillField, codes);
   };
 

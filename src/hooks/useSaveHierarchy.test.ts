@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildSavePayload } from './useSaveHierarchy';
-import { loadSkillFramework } from './useSkillFramework';
+import { loadSkillFramework, MOVED_FROM_SKILL_FRAMEWORK } from './useSkillFramework';
 import { getCompetencyFramework } from '../api/competencyFramework';
 import { queryClient } from '../queryClient';
 
@@ -62,5 +62,18 @@ describe("buildSavePayload keeps the set's skills out of the taxonomy cleanup", 
     vi.mocked(getCompetencyFramework).mockRejectedValue(new Error('network'));
     expect(await loadSkillFramework('agro')).toBe(false);
     expect(rootMeta('Practice Question Set', setCache).skill).toEqual(['crop-survey']);
+  });
+});
+
+describe('buildSavePayload and the editor-only re-tag note', () => {
+  afterEach(() => queryClient.clear());
+
+  it("never sends a question's note of the skill framework it was re-tagged away from", () => {
+    const question = { id: 'do_q1', identifier: 'do_q1', name: 'Q', isQuestion: true, children: [] } as unknown as INode;
+    const setNode = { ...root, children: [question] } as INode;
+    const cache = { do_q1: { competencyFramework: 'fw_bakery', skill: ['s_bake'], [MOVED_FROM_SKILL_FRAMEWORK]: 'fw_agro' } };
+    const meta = (buildSavePayload([setNode], cache, 'ch', 'Practice Question Set').nodesModified.do_q1 as { metadata: Record<string, unknown> }).metadata;
+    expect(meta).toMatchObject({ competencyFramework: 'fw_bakery', skill: ['s_bake'] });
+    expect(meta).not.toHaveProperty(MOVED_FROM_SKILL_FRAMEWORK);
   });
 });

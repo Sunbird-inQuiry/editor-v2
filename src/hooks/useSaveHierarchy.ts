@@ -9,7 +9,7 @@ import { notifyError, apiErrorMessage } from '../utils/notify';
 import { label } from '../utils/labels';
 import { queryClient } from '../queryClient';
 import { allKnownFrameworkCategoryCodes } from './useFramework';
-import { cachedSkillField, currentSetSkills, loadSkillFramework, SKILL_FRAMEWORK_FIELD } from './useSkillFramework';
+import { cachedSkillField, currentSetSkills, loadSkillFramework, MOVED_FROM_SKILL_FRAMEWORK, SKILL_FRAMEWORK_FIELD } from './useSkillFramework';
 import { v4 as genUuid } from 'uuid';
 
 // ---------------------------------------------------------------------------
@@ -53,6 +53,8 @@ export function buildSavePayload(
     'index', 'depth', 'status', 'versionKey', 'createdOn', 'lastUpdatedOn', 'lastStatusChangedOn','graphId',
     // Standalone-question bookkeeping (useSaveQuestion) — never a hierarchy field.
     'previousSelectedNodeId',
+    // Editor-only note of the skill framework a question was re-tagged away from.
+    MOVED_FROM_SKILL_FRAMEWORK,
   ]);
   const ARRAY_FIELDS  = new Set(['audience', 'medium', 'gradeLevel', 'subject', 'keywords', 'language', 'topic']);
   const NUMBER_FIELDS = new Set(['copyrightYear', 'maxScore', 'expectedDuration', 'maxAttempts']);

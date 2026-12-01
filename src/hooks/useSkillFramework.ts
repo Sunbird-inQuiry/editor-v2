@@ -73,8 +73,14 @@ export async function loadSkillFramework(frameworkId: string | undefined): Promi
   }
 }
 
+/**
+ * Editor-only key on a question's unsaved metadata: the skill framework it was re-tagged away from, so the save can
+ * clear that framework's skills. Never sent to the server (the question payload only takes known fields).
+ */
+export const MOVED_FROM_SKILL_FRAMEWORK = '_movedFromSkillFramework';
+
 /** A stored skill value as a list of codes (a field may hold one code or a list). */
-export const asCodes = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : []);
+export const asCodes = (v: unknown): string[] => (Array.isArray(v) ? v.map(String).filter(Boolean) : v ? [String(v)] : []);
 
 type RootNode = { identifier: string; metadata?: Record<string, unknown> };
 
