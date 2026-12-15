@@ -458,6 +458,7 @@
     "addToQuestionSet": "Ajouter à l'ensemble de questions",
     "copyQuestion": "Copier dans cette section",
     "loadMoreQuestions": "Charger plus de questions",
+    "loadMoreOtherQuestions": "Charger plus d'autres questions",
     "loading": "Chargement…",
     "loadMore": "Charger plus",
     "filterAll": "Tous",
@@ -487,7 +488,19 @@
     "dynamicAssessExampleHide": "Masquer",
     "dynamicAssessExampleIntro": "Exemple : vous choisissez 2 compétences et demandez {N} faciles, {N} moyennes et {N} difficiles.",
     "dynamicAssessExampleTotal": "Chaque apprenant reçoit {TOTAL} questions.",
-    "dynamicAssessExampleEach": "Au moins {MIN} questions viendront de chaque compétence."
+    "dynamicAssessExampleEach": "Au moins {MIN} questions viendront de chaque compétence.",
+    "skillFramework": "Référentiel de compétences",
+    "selectSkillFramework": "Sélectionner un référentiel de compétences",
+    "noSkillFramework": "Le jeu de questions n'a pas de référentiel de compétences",
+    "skills": "Compétences",
+    "selectSkills": "Sélectionner des compétences",
+    "pickSetSkillsHint": "Choisissez les compétences de cet ensemble pour voir d'abord les questions qui y sont associées.",
+    "matchingSkillsHeading": "Questions pour les compétences de cet ensemble",
+    "noSkillMatchTitle": "Aucune question n'est encore associée aux compétences de cet ensemble",
+    "noSkillMatchHint": "Associez ces compétences à des questions, ou ajoutez-en une parmi les questions ci-dessous.",
+    "otherQuestionsHeading": "Autres questions ({count})",
+    "otherQuestionsHint": "Ces questions ne sont associées à aucune compétence de cet ensemble. Vous pouvez quand même les ajouter.",
+    "skillOfThisSet": "L'une des compétences de cet ensemble"
   },
   "categoryLabels": {
     "Multiselect Multiple Choice Question": "Question à choix multiple",

@@ -67,7 +67,20 @@
     "dynamicAssessExampleHide": "छिपाएँ",
     "dynamicAssessExampleIntro": "उदाहरण: आप 2 कौशल चुनते हैं और {N} आसान, {N} मध्यम और {N} कठिन माँगते हैं।",
     "dynamicAssessExampleTotal": "हर शिक्षार्थी को {TOTAL} प्रश्न मिलते हैं।",
-    "dynamicAssessExampleEach": "हर कौशल से कम से कम {MIN} प्रश्न आएँगे।"
+    "dynamicAssessExampleEach": "हर कौशल से कम से कम {MIN} प्रश्न आएँगे।",
+    "skillFramework": "कौशल फ्रेमवर्क",
+    "selectSkillFramework": "कौशल फ्रेमवर्क चुनें",
+    "noSkillFramework": "प्रश्न सेट का कोई कौशल फ्रेमवर्क नहीं है",
+    "skills": "कौशल",
+    "selectSkills": "कौशल चुनें",
+    "pickSetSkillsHint": "इस सेट के कौशल चुनें ताकि उनसे टैग किए गए प्रश्न पहले दिखें।",
+    "matchingSkillsHeading": "इस सेट के कौशल के प्रश्न",
+    "noSkillMatchTitle": "अभी तक कोई प्रश्न इस सेट के कौशल से टैग नहीं है",
+    "noSkillMatchHint": "प्रश्नों को इन कौशल से टैग करें, या नीचे दिए प्रश्नों में से कोई जोड़ें।",
+    "otherQuestionsHeading": "अन्य प्रश्न ({count})",
+    "otherQuestionsHint": "ये इस सेट के किसी भी कौशल से टैग नहीं हैं। आप फिर भी इन्हें जोड़ सकते हैं।",
+    "skillOfThisSet": "इस सेट का एक कौशल",
+    "loadMoreOtherQuestions": "और अन्य प्रश्न लोड करें"
   },
   "messages": {
     "error": {

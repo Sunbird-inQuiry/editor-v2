@@ -476,6 +476,7 @@
     "addToQuestionSet": "Add to question set",
     "copyQuestion": "Copy to this section",
     "loadMoreQuestions": "Load more questions",
+    "loadMoreOtherQuestions": "Load more other questions",
     "loading": "Loading…",
     "loadMore": "Load more",
     "filterAll": "All",
@@ -505,6 +506,18 @@
     "dynamicAssessExampleHide": "Hide",
     "dynamicAssessExampleIntro": "Example: you pick 2 skills and ask for {N} Easy, {N} Medium and {N} Difficult.",
     "dynamicAssessExampleTotal": "Each learner gets {TOTAL} questions.",
-    "dynamicAssessExampleEach": "Minimum {MIN} questions will come from each skill."
+    "dynamicAssessExampleEach": "Minimum {MIN} questions will come from each skill.",
+    "skillFramework": "Skill framework",
+    "selectSkillFramework": "Select a skill framework",
+    "noSkillFramework": "The question set has no skill framework",
+    "skills": "Skills",
+    "selectSkills": "Select skills",
+    "pickSetSkillsHint": "Pick this set's skills to see the questions tagged with them first.",
+    "matchingSkillsHeading": "Questions for this set's skills",
+    "noSkillMatchTitle": "No questions are tagged with this set's skills yet",
+    "noSkillMatchHint": "Tag questions with these skills, or add one from the questions below.",
+    "otherQuestionsHeading": "Other questions ({count})",
+    "otherQuestionsHint": "These aren't tagged with any of this set's skills. You can still add them.",
+    "skillOfThisSet": "One of this set's skills"
   }
 }

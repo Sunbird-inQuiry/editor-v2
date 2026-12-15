@@ -17,7 +17,11 @@ import { useLabels } from '../../hooks/useLabels';
 import { searchFrameworks } from '../../api/framework';
 import SparkMetaForm, { fieldMatchesSection, SingleSelectDropdown, adaptFieldsForFramework } from '../SparkMetaForm/SparkMetaForm';
 import formStyles from '../SparkMetaForm/SparkMetaForm.module.scss';
+import SkillFrameworkFields from '../SkillFrameworkFields/SkillFrameworkFields';
+import { cachedSkillField, loadSkillFramework, SKILL_FRAMEWORK_FIELD } from '../../hooks/useSkillFramework';
 import QuestionDetail from '../QuestionDetail/QuestionDetail';
+import SkillChips from '../LibraryDock/SkillChips';
+import { useLibraryStore } from '../../store/library.store';
 
 const QuestionEditor = lazy(() => import('../QuestionEditor/QuestionEditor'));
 const QumlPlayer    = lazy(() => import('../QumlPlayer/QumlPlayer'));
@@ -80,6 +84,10 @@ const ContextualEditor: React.FC<ContextualEditorProps> = ({
   const isDynamicAssess = useIsDynamicAssess();
   const showPreview = useEditorStore((s) => s.showPreview);
   const previewQuestionId = useEditorStore((s) => s.previewQuestionId);
+  // A question previewed from the library: its skills show above the player, as on its library row.
+  const previewLibraryItem = useLibraryStore((s) => (previewQuestionId
+    ? [...s.allContent, ...s.allOtherContent].find((item) => item.identifier === previewQuestionId)
+    : undefined));
   const isCurrentNodeRoot = useEditorStore((s) => s.isCurrentNodeRoot);
   const isCurrentNodeFolder = useEditorStore((s) => s.isCurrentNodeFolder);
   const isCurrentNodeQuestion = useEditorStore((s) => s.isCurrentNodeQuestion);
@@ -197,6 +205,18 @@ const ContextualEditor: React.FC<ContextualEditorProps> = ({
     handleFormChange('framework', value);
   }, [selectedNodeId, updateNode, setContentFramework, handleFormChange]);
 
+  // Skill framework (a CompetencyFramework, separate from the curriculum Framework above). Its skills
+  // are codes under the framework's own field, so switching frameworks clears the old field.
+  const rootSkillFramework = (activeNodeMeta as Record<string, unknown> | undefined)?.[SKILL_FRAMEWORK_FIELD] as string | undefined;
+  const handleSkillFrameworkChange = useCallback(async (value: string) => {
+    if (value === rootSkillFramework) return;
+    // The old framework may have left the query cache; load it so its field is known and cleared.
+    await loadSkillFramework(rootSkillFramework);
+    const oldField = cachedSkillField(rootSkillFramework);
+    if (oldField) handleFormChange(oldField, []);
+    handleFormChange(SKILL_FRAMEWORK_FIELD, value);
+  }, [rootSkillFramework, handleFormChange]);
+
   const handleFormValidityChange = useCallback((isValid: boolean) => {
     onToolbarEvent({ action: 'onFormStatusChange', data: { isValid } });
   }, [onToolbarEvent]);
@@ -285,6 +305,7 @@ const ContextualEditor: React.FC<ContextualEditorProps> = ({
           whole set regardless of what's selected in the hierarchy. */}
       {showPreview && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 300, background: '#fff', display: 'flex', flexDirection: 'column' }}>
+          {previewLibraryItem && <SkillChips item={previewLibraryItem} cap={10} className="ce-lib-skills-preview" />}
           <Suspense fallback={<PanelSpinner />}>
             <QumlPlayer
               questionSetId={selectedNodeId ?? ''}
@@ -513,6 +534,17 @@ const ContextualEditor: React.FC<ContextualEditorProps> = ({
                         />
                       </div>
                     )}
+
+                    <div style={{ marginBottom: 22 }}>
+                      <SkillFrameworkFields
+                        idPrefix="set"
+                        frameworkId={rootSkillFramework}
+                        onFrameworkChange={handleSkillFrameworkChange}
+                        values={(activeNodeMeta as Record<string, unknown>) ?? {}}
+                        onSkillsChange={handleFormChange}
+                        readOnly={isReadOnly}
+                      />
+                    </div>
 
                     <SparkMetaForm
                       fields={withLicenseOptions(formConfig)}

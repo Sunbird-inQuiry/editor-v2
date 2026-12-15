@@ -36,7 +36,20 @@ import { resolveQuestionType } from '../registry';
 import { htmlToText } from '../utils/html';
 import { queryClient } from '../queryClient';
 import { resolveTargetFrameworkIds, allKnownFrameworkCategoryCodes } from './useFramework';
+import { cachedSkillField, currentSetSkills, loadSkillFramework, MOVED_FROM_SKILL_FRAMEWORK, SKILL_FRAMEWORK_FIELD } from './useSkillFramework';
 import type { IFramework } from '../types/framework';
+
+/**
+ * A category value as the question API stores it. Categories are lists, except `board`: the
+ * Question schema keeps it as one string, and a non-empty list there makes question/v2/create and
+ * update hang until the gateway times out (a 500 after 30s, with no error from the service). An
+ * empty list still clears it, so a stale board is cleared the same way as the other categories.
+ */
+export function toQuestionCategoryValue(field: string, v: unknown): unknown {
+  const list = Array.isArray(v) ? v : (v != null && v !== '' ? [v] : []);
+  if (field === 'board') return list.length ? list[0] : [];
+  return list;
+}
 
 // VersionKeyValidator.scala throws this exact message (ClientException,
 // ResponseCode.CLIENT_ERROR) for a stale versionKey on update — narrow the
@@ -530,7 +543,7 @@ export function buildLiveQuestionMeta(): { questionName: string; questionMeta: R
     for (const field of categoryFields) {
       const v = detailMeta[field];
       if (v === undefined) continue;
-      taxonomy[field] = Array.isArray(v) ? v : (v != null && v !== '' ? [v] : []);
+      taxonomy[field] = toQuestionCategoryValue(field, v);
     }
     // Explicitly clear (not omit) any category left over from a framework
     // this question has since moved away from — an UPDATE is a PATCH
@@ -538,9 +551,37 @@ export function buildLiveQuestionMeta(): { questionName: string; questionMeta: R
     // field leaves its old value in place server-side (same fix as
     // useSaveHierarchy.ts's stale-category sweep; harmless no-op on create,
     // since there's nothing stored yet to leave behind).
-    if (frameworkCategoryCodes.length) {
+    // The skill framework's own field (e.g. `skill`, `cuisine`) holds this question's skill codes,
+    // which lern credits on a full-marks answer. It can share a code with a curriculum category, so
+    // the stale-category sweep must never clear it.
+    const ownSkillFramework = typeof detailMeta[SKILL_FRAMEWORK_FIELD] === 'string' ? detailMeta[SKILL_FRAMEWORK_FIELD] as string : '';
+    // A question follows its set's skill framework. One still on a framework the set has since moved away from
+    // (its skills were never touched after the switch) moves to the set's now, and its old skills are cleared:
+    // they belong to the other framework, so they'd never match the set or show as chips.
+    const setSkillFramework = currentSetSkills().frameworkId;
+    const notedMove = typeof detailMeta[MOVED_FROM_SKILL_FRAMEWORK] === 'string' ? detailMeta[MOVED_FROM_SKILL_FRAMEWORK] as string : '';
+    const untouchedOld = ownSkillFramework && setSkillFramework && ownSkillFramework !== setSkillFramework ? ownSkillFramework : '';
+    // Re-tagged in this session (noted by the skill picker), or never touched since the set switched.
+    const movedFrom = untouchedOld || (notedMove !== ownSkillFramework ? notedMove : '');
+    const skillFramework = untouchedOld ? setSkillFramework : ownSkillFramework;
+    const skillField = skillFramework ? cachedSkillField(skillFramework) : undefined;
+    // An unknown skill field can't be told apart from a stale category: skip the sweep rather than clear it.
+    const skillFieldKnown = !skillFramework || !!skillField;
+    if (frameworkCategoryCodes.length && skillFieldKnown) {
       for (const code of allKnownFrameworkCategoryCodes()) {
-        if (!frameworkCategoryCodes.includes(code)) taxonomy[code] = [];
+        if (!frameworkCategoryCodes.includes(code) && code !== skillField) taxonomy[code] = [];
+      }
+    }
+    if (skillFramework) {
+      taxonomy[SKILL_FRAMEWORK_FIELD] = skillFramework;
+      if (movedFrom) {
+        // Unreadable old framework: its field is unknown, so its codes stay; lern only reads the set framework's field.
+        const oldSkillField = cachedSkillField(movedFrom);
+        if (oldSkillField && oldSkillField !== skillField) taxonomy[oldSkillField] = [];
+      }
+      if (skillField) {
+        if (untouchedOld) taxonomy[skillField] = []; // its old codes aren't this framework's skills
+        else if (detailMeta[skillField] !== undefined) taxonomy[skillField] = toQuestionCategoryValue(skillField, detailMeta[skillField]);
       }
     }
 
@@ -650,6 +691,17 @@ export function useSaveQuestion() {
 
     setIsSaving(true);
     try {
+      // The payload keeps the question's skills out of the stale-category sweep, which needs the
+      // skill framework loaded (a question follows its set's framework).
+      const node = useTreeStore.getState().getNodeById(selectedNodeId);
+      const ownFramework = { ...(node?.metadata ?? {}), ...(useTreeStore.getState().treeCache[selectedNodeId] ?? {}) }[SKILL_FRAMEWORK_FIELD];
+      // Both the question's own framework and the set's: a question left on an old framework moves to the set's on save.
+      const movedFrom = { ...(node?.metadata ?? {}), ...(useTreeStore.getState().treeCache[selectedNodeId] ?? {}) }[MOVED_FROM_SKILL_FRAMEWORK];
+      await Promise.all([
+        loadSkillFramework(typeof ownFramework === 'string' ? ownFramework : undefined),
+        loadSkillFramework(currentSetSkills().frameworkId),
+        loadSkillFramework(typeof movedFrom === 'string' ? movedFrom : undefined),
+      ]);
       const built = buildLiveQuestionMeta();
       if (!built) return false;
       const { questionName, questionMeta } = built;
